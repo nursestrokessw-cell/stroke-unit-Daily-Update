@@ -309,7 +309,8 @@
   .mini-cal-day.selected { background: var(--blue); color: #fff; font-weight: 700; }
 
   /* ---------- Dashboard: donut + legend ---------- */
-  .breakdown-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .donut-section + .donut-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .donut-section-title { font-size: 15.5px; font-weight: 700; color: var(--blue-deep); margin: 0 0 12px; display: flex; align-items: center; gap: 6px; }
   .donut-wrap {
     display: flex; align-items: center; gap: 24px; flex-wrap: wrap; justify-content: center;
   }
@@ -741,20 +742,29 @@
   <div class="page" id="page-dashboard">
     <div class="panel">
       <h2>🥧 สรุปตามหมวดหมู่</h2>
-      <div class="breakdown-tabs">
-        <div class="segmented" id="breakdownTabs">
-          <button data-value="รายจ่าย" class="active">💸 รายจ่าย</button>
-          <button data-value="รายรับ">💰 รายรับ</button>
+      <div class="donut-section">
+        <div class="donut-section-title">💸 รายจ่าย</div>
+        <div class="donut-wrap">
+          <div class="donut" id="dashDonutExpense">
+            <div class="donut-hole">
+              <div class="lbl">รวม</div>
+              <div class="val" id="dashDonutExpenseTotal">฿0.00</div>
+            </div>
+          </div>
+          <div class="donut-legend" id="dashLegendExpense"></div>
         </div>
       </div>
-      <div class="donut-wrap">
-        <div class="donut" id="dashDonut">
-          <div class="donut-hole">
-            <div class="lbl">รวม</div>
-            <div class="val" id="dashDonutTotal">฿0.00</div>
+      <div class="donut-section">
+        <div class="donut-section-title">💰 รายรับ</div>
+        <div class="donut-wrap">
+          <div class="donut" id="dashDonutIncome">
+            <div class="donut-hole">
+              <div class="lbl">รวม</div>
+              <div class="val" id="dashDonutIncomeTotal">฿0.00</div>
+            </div>
           </div>
+          <div class="donut-legend" id="dashLegendIncome"></div>
         </div>
-        <div class="donut-legend" id="dashLegend"></div>
       </div>
     </div>
 
@@ -866,7 +876,6 @@
     monthFilter: 'all',
     search: '',
     editingId: null,
-    breakdownType: 'รายจ่าย',
     activeTab: 'transactions',
     calendarYear: Number(todayIsoStr.slice(0, 4)),
     calendarMonth: Number(todayIsoStr.slice(5, 7)),
@@ -905,10 +914,12 @@
   const categoryList = $('categoryList');
   const saveBtn = $('saveBtn');
   const cancelFormBtn = $('cancelFormBtn');
-  const breakdownTabs = $('breakdownTabs');
-  const dashDonut = $('dashDonut');
-  const dashDonutTotal = $('dashDonutTotal');
-  const dashLegend = $('dashLegend');
+  const dashDonutExpense = $('dashDonutExpense');
+  const dashDonutExpenseTotal = $('dashDonutExpenseTotal');
+  const dashLegendExpense = $('dashLegendExpense');
+  const dashDonutIncome = $('dashDonutIncome');
+  const dashDonutIncomeTotal = $('dashDonutIncomeTotal');
+  const dashLegendIncome = $('dashLegendIncome');
   const trendChart = $('trendChart');
   const txList = $('txList');
   const listTitle = $('listTitle');
@@ -1205,7 +1216,8 @@
   // ---------- Dashboard ----------
   function renderDashboard() {
     const list = getMonthScoped();
-    renderDonut(list);
+    renderDonut(list, 'รายจ่าย', dashDonutExpense, dashDonutExpenseTotal, dashLegendExpense);
+    renderDonut(list, 'รายรับ', dashDonutIncome, dashDonutIncomeTotal, dashLegendIncome);
     renderTrend();
     renderFinanceDonut();
   }
@@ -1245,8 +1257,7 @@
     }).join('');
   }
 
-  function renderDonut(list) {
-    const type = state.breakdownType;
+  function renderDonut(list, type, donutEl, totalEl, legendEl) {
     const rows = list.filter((t) => t.type === type);
     const byCategory = {};
     let total = 0;
@@ -1256,11 +1267,11 @@
       total += amt;
     });
     const entries = Object.entries(byCategory).sort((a, b) => b[1] - a[1]);
-    dashDonutTotal.textContent = formatCurrency(total);
+    totalEl.textContent = formatCurrency(total);
 
     if (!entries.length || total <= 0) {
-      dashDonut.style.background = 'var(--bg2)';
-      dashLegend.innerHTML = '<div class="empty-state" style="padding:10px;"><div class="big">🌤️</div>ยังไม่มีข้อมูลในหมวดนี้</div>';
+      donutEl.style.background = 'var(--bg2)';
+      legendEl.innerHTML = '<div class="empty-state" style="padding:10px;"><div class="big">🌤️</div>ยังไม่มีข้อมูลในหมวดนี้</div>';
       return;
     }
     let cursor = 0;
@@ -1271,8 +1282,8 @@
       cursor += pct;
       return color + ' ' + from.toFixed(2) + '% ' + cursor.toFixed(2) + '%';
     });
-    dashDonut.style.background = 'conic-gradient(' + stops.join(', ') + ')';
-    dashLegend.innerHTML = entries.map(([cat, amt], i) => {
+    donutEl.style.background = 'conic-gradient(' + stops.join(', ') + ')';
+    legendEl.innerHTML = entries.map(([cat, amt], i) => {
       const color = CATEGORY_COLORS[i % CATEGORY_COLORS.length];
       const pct = ((amt / total) * 100).toFixed(1);
       return '<div class="legend-item"><span class="legend-dot" style="background:' + color + '"></span>' +
@@ -1888,15 +1899,6 @@
 
   typeToggle.querySelectorAll('button').forEach((btn) => {
     btn.addEventListener('click', () => setFormType(btn.dataset.type));
-  });
-
-  breakdownTabs.querySelectorAll('button').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      breakdownTabs.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.breakdownType = btn.dataset.value;
-      renderDashboard();
-    });
   });
 
   calPrev.addEventListener('click', () => changeCalendarMonth(-1));
